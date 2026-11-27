@@ -1,156 +1,108 @@
-#include <iostream>
-#include <stdexcept>
 #include <chrono>
-#include <cmath>
-#include <Eigen/Dense>
-#include "parametricLayer.hpp"
-#include "sequential.hpp"
-#include "activation_layers.hpp"
+#include <iostream>
 #include "randnumgen.hpp"
+#include "parametricLayer.hpp"
+#include "activation_layers.hpp"
+#include "sequential.hpp"
 
-
-void prova_dense_layer() {
-    // un'immagine MNIST: 784 pixel in colonna
-    Eigen::MatrixXd x = Eigen::MatrixXd::Random(784, 1);
-    // 128 neuroni, 784 ingressi
-    DenseLayer strato(128, 784);
-    Eigen::MatrixXd z = strato.forward(x);
-    std::cout << "z: " << z.rows() << " x " << z.cols()
-              << std::endl;
-
-    // z(0,0) ricalcolato con il ciclo del Laboratorio 04
-    const Eigen::MatrixXd& W = strato.getWeights();
-    double acc = 0.0;
-    for (int i = 0; i < 784; i++) {
-        acc += W(0, i) * x(i, 0);
-    }
-    acc += strato.getBiases()(0, 0);
-    std::cout << z(0, 0) << " " << acc << std::endl;
+// Laboratorio 09, Task 3: un DenseLayer in float
+void prova_dense() {
+    DenseLayer<float> d(128, 784);
+    Matrix<float> x = Matrix<float>::Ones(784, 1);
+    Matrix<float>& z = d.forward(x);
+    std::cout << "DenseLayer<float>: uscita " << z.rows() << " x " << z.cols()
+              << ", z(0) = " << z(0) << std::endl;
 }
 
-// Task 5: una rete di due layer, 784 -> 128 -> 10
-void prova_sequential() {
-    Eigen::MatrixXd x = Eigen::MatrixXd::Random(784, 1);
-    Sequential rete;
-    rete.add(new DenseLayer(128, 784));
-    rete.add(new DenseLayer(10, 128));
-    Eigen::MatrixXd z = rete.forward(x);
-    std::cout << "layer: " << rete.size() << ", z: "
-              << z.rows() << " x " << z.cols() << std::endl;
+// Laboratorio 09, Task 4: le attivazioni in float
+void prova_attivazioni() {
+    Matrix<float> x = Matrix<float>::Zero(3, 1);
+    x(0) = -2.0;
+    x(2) = 2.0;
+    SigmoidLayer<float> s;
+    TanhLayer<float> t;
+    std::cout << "sigmoide: " << s.forward(x).transpose() << std::endl;
+    std::cout << "tanh:     " << t.forward(x).transpose() << std::endl;
 }
 
-// Task 3: 784 -> 128 -> 10, sigmoide dopo ogni DenseLayer
-void costruisci_rete(Sequential& rete) {
-    rete.add(new DenseLayer(128, 784));
-    rete.add(new SigmoidLayer());
-    rete.add(new DenseLayer(10, 128));
-    rete.add(new SigmoidLayer());
-}
-
+// Laboratorio 09, Task 5: la rete in float
 void prova_rete() {
-    Eigen::MatrixXd x = Eigen::MatrixXd::Random(784, 1);
-    Sequential rete;
-    costruisci_rete(rete);
-    Eigen::MatrixXd y = rete.forward(x);
-    std::cout << "y: " << y.rows() << " x " << y.cols()
-              << ", min " << y.minCoeff()
-              << ", max " << y.maxCoeff() << std::endl;
+    Sequential<float> rete;
+    rete.add(new DenseLayer<float>(128, 784));
+    rete.add(new SigmoidLayer<float>());
+    rete.add(new DenseLayer<float>(10, 128, InitType::XAVIER, DistroType::UNIFORM));
+    rete.add(new TanhLayer<float>());
+    Matrix<float> x = Matrix<float>::Ones(784, 1);
+    Matrix<float>& y = rete.forward(x);
+    std::cout << "rete: uscita " << y.rows() << " x " << y.cols()
+              << ", min " << y.minCoeff() << ", max " << y.maxCoeff() << std::endl;
 }
 
-// Laboratorio 07, Task 4: il tempo di n forward della rete
-void misura_tempo() {
-    Eigen::MatrixXd x = Eigen::MatrixXd::Random(784, 1);
-    Sequential rete;
-    costruisci_rete(rete);
-    int n = 10000;   // una sola forward e' troppo breve da misurare
+// Laboratorio 09, Task 6: la stessa rete in float e in double
+void confronto_precisione() {
+    rng.seed(42);
+    Sequential<float> rete32;
+    rete32.add(new DenseLayer<float>(128, 784));
+    rete32.add(new SigmoidLayer<float>());
+    rete32.add(new DenseLayer<float>(10, 128));
+    rete32.add(new TanhLayer<float>());
+
+    rng.seed(42);                        // di nuovo: gli stessi pesi
+    Sequential<double> rete64;
+    rete64.add(new DenseLayer<double>(128, 784));
+    rete64.add(new SigmoidLayer<double>());
+    rete64.add(new DenseLayer<double>(10, 128));
+    rete64.add(new TanhLayer<double>());
+
+    Matrix<float> x32(784, 1);
+    for (int i = 0; i < 784; i++) x32(i) = rng.ranf();
+    Matrix<double> x64 = x32.cast<double>();   // lo stesso ingresso, in double
+
+    Matrix<float>& y32 = rete32.forward(x32);
+    Matrix<double>& y64 = rete64.forward(x64);
+    double scarto = (y32.cast<double>() - y64).cwiseAbs().maxCoeff();
+    std::cout << "scarto massimo float/double: " << scarto << std::endl;
+}
+
+// Laboratorio 09, Task 7 (facoltativo): il tempo in float e in double
+// da completare: il tempo in ms di n forward della rete del Task 6, con elementi di tipo ntype:
+// la rete con Sequential<ntype>, un ingresso Matrix<ntype>::Random(784, 1) e gli n forward
+// misurati con std::chrono, come nel Task 4 del Laboratorio 07
+template <typename ntype>
+double tempo_forward(int n) {
+
+    rng.seed(42);
+    Sequential<ntype> rete32;
+    rete32.add(new DenseLayer<ntype>(128, 784));
+    rete32.add(new SigmoidLayer<ntype>());
+    rete32.add(new DenseLayer<ntype>(10, 128));
+    rete32.add(new TanhLayer<ntype>());
+
+    
+    Matrix<ntype> x = Matrix<ntype>::Random(784, 1);
+
     auto inizio = std::chrono::high_resolution_clock::now();
     for (int i = 0; i < n; i++) {
-        rete.forward(x);
+        rete32.forward(x);
     }
     auto fine = std::chrono::high_resolution_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-        fine - inizio).count();
-    std::cout << n << " forward: " << ms << " ms" << std::endl;
+
+    return std::chrono::duration<double, std::milli>(fine - inizio).count();
 }
 
-// Laboratorio 08, Task 5: la deviazione standard dei pesi
-void prova_inizializzazione() {
-    DenseLayer l(128, 784);    // He, gaussiana: i default
-    const Eigen::MatrixXd& W = l.getWeights();
-    double media = W.mean();
-    double sigma = std::sqrt((W.array() - media).square().mean());
-    std::cout << "deviazione standard dei pesi: " << sigma
-              << ", attesa: " << std::sqrt(2.0 / 784) << std::endl;
-}
-
-// Laboratorio 08, Task 5: una rete con la tanh in uscita
-void prova_tanh() {
-    Eigen::MatrixXd x = Eigen::MatrixXd::Random(784, 1);
-    Sequential rete;
-    rete.add(new DenseLayer(128, 784));
-    rete.add(new SigmoidLayer());
-    rete.add(new DenseLayer(10, 128, InitType::XAVIER,
-                            DistroType::UNIFORM));
-    rete.add(new TanhLayer());
-    Eigen::MatrixXd y = rete.forward(x);
-    std::cout << "tanh: min " << y.minCoeff()
-              << ", max " << y.maxCoeff() << std::endl;
-}
-
-// Laboratorio 08, Task 6 (facoltativo): il test del chi quadro
-// da scrivere: come chiSquare del Listato 7.11 del libro
-double chi_quadro(const int* oss, const double* att, int K){
-    
-    double phi = 0, delta; 
-
-    for(int i = 0; i < K; i++){
-        delta = oss[i]-att[i];
-        phi += delta*delta/(att[i]); 
-    }
-
-    return phi;
-}
-
-// Laboratorio 08, Task 6: i pesi di He contro la gaussiana
-void prova_chi_quadro() {
-    const int K = 20;
-    DenseLayer l(128, 784);    // He, gaussiana
-    const Eigen::MatrixXd& W = l.getWeights();
-    double s = std::sqrt(2.0 / 784);
-    double xmin = -4 * s, dx = 8 * s / K;
-    int oss[K] = {0};
-    for (int i = 0; i < W.rows(); i++)
-        for (int j = 0; j < W.cols(); j++) {
-            int k = (int) std::floor((W(i, j) - xmin) / dx);
-            k = (k < 0) ? 0 : (k > K - 1) ? K - 1 : k;   // estremi fino a -/+infinito
-            oss[k]++;
-        }
-    double att[K];
-    for (int k = 0; k < K; k++) {
-        double a = (k == 0) ? -INFINITY : xmin + k * dx;
-        double b = (k == K - 1) ? INFINITY : xmin + (k + 1) * dx;
-        att[k] = 0.5 * W.size() * (std::erf(b / (s * std::sqrt(2.0)))
-                                 - std::erf(a / (s * std::sqrt(2.0))));
-    }
-    std::cout << "chi quadro: " << chi_quadro(oss, att, K)
-              << ", gradi di liberta': " << K - 1 << std::endl;
+void prova_tempo() {
+    double tf = tempo_forward<float>(10000);
+    double td = tempo_forward<double>(10000);
+    std::cout << "10000 forward: float " << tf << " ms, double " << td << " ms, rapporto "
+              << td / tf << std::endl;
 }
 
 int main() {
     rng.seed(42);
-    prova_dense_layer();
-    prova_sequential();
-    prova_rete();
-    misura_tempo();
-    prova_inizializzazione();
-    prova_tanh();
-    prova_chi_quadro();
+    prova_dense();             // Task 3
+    prova_attivazioni();       // Task 4
+    prova_rete();              // Task 5
+    confronto_precisione();    // Task 6
+    prova_tempo();             // Task 7 (facoltativo)
     return 0;
 }
-
-// SENZA Ottimizzazioni con address Sanitizer ---- 10000 forward: 15961 ms
-// SENZA Ottimizzazioni ---- 10000 forward: 6818 ms
-// 01 --- 10000 forward: 120 ms
-// 02 --- 10000 forward: 124 ms
-// 03 --- 10000 forward: 121 ms
-// -O3 -march=native --- 120 ms
