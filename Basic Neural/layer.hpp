@@ -2,6 +2,9 @@
 #define LAYER_HPP
 
 #include "eigen_wrap.hpp"
+#include <iostream>
+#include <string>
+
 
 enum class InitType   { HE, XAVIER };            // come inizializzare i pesi (Laboratorio 08)
 enum class DistroType { UNIFORM, GAUSSIAN };
@@ -22,5 +25,9 @@ class Layer {
     public:
         virtual ~Layer() {}
         virtual Matrix<ntype>& forward(const Matrix<ntype>& input) = 0;
+        virtual std::string get_type() const = 0;
+        virtual void save_config(std::ostream& os) const {}
+        virtual void save_weights(std::ostream& os) const {}
+        virtual void load_weights(std::istream& is) {}
 };
 #endif

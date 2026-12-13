@@ -5,6 +5,7 @@
 *.o
 *.obj
 *.bin
+*.txt
 
 # Artefatti generati da CMake
 CMakeFiles/

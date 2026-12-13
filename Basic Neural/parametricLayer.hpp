@@ -59,6 +59,41 @@ public:
     // adesso la mia matrice ha Wt pubblica
     Matrix<ntype> Wt;   // W: Nnodes x Nin
     int Nnodes, Nin;
+    
+    // salvataggio e caricamento (Laboratorio 11)
+    // Task 2, da completare: get_type restituisce il nome della classe;
+    // save_config scrive Nnodes e Nin separati da uno spazio, poi un a capo;
+    // save_weights scrive gli elementi di Wt riga per riga, uno per riga;
+    // load_weights li legge nello stesso ordine
+    std::string get_type() const override { return "DenseLayer"; }
+    void save_config(std::ostream& os) const override {
+        os << Nnodes << " " << Nin << "\n";
+    }
+
+    void save_weights(std::ostream& os) const override {
+        for (int i = 0; i < Nnodes; i++){
+            for(int j = 0; j < Nin; j++){
+                os << Wt(i, j) << "\n";
+            }
+        }
+    }
+
+    void load_weights(std::istream& is) override {
+        for (int i = 0; i < Nnodes; i++){
+            for(int j = 0; j < Nin; j++){
+                is >> Wt(i, j);
+            }
+        }
+    }
+
+    // Task 4, da completare: legge dallo stream il numero di nodi e il numero di
+    // ingressi, in due int con valore iniziale 0, e restituisce l'indirizzo di un
+    // DenseLayer nuovo, creato con new, con quelle dimensioni
+    static DenseLayer<ntype>* create_from_stream(std::istream& is) { 
+        int Nn = 0, Ni = 0;
+        is >> Nn >> Ni;
+        return new DenseLayer<ntype>(Nn, Ni);
+    }
 
     // costruttore - inizializza la matrice dei pesi con pesi casuali scelti secondo He/Xavier
     DenseLayer(int Nn, int Ni, InitType type = InitType::HE,
